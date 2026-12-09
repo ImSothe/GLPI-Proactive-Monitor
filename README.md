@@ -2,6 +2,7 @@
 
 Lightweight health agents for Windows and Linux that **open a GLPI ticket before the user calls**. Every hour they check free disk space, critical services, reboots that have been pending for weeks and the age of the last backup. When something is wrong they create an incident through the GLPI REST API, link it to the computer in the inventory, assign it to the right team and attach a full diagnostic file, so the technician starts with the evidence instead of with a phone call.
 
+[![CI](https://github.com/ImSothe/GLPI-Proactive-Monitor/actions/workflows/ci.yml/badge.svg)](https://github.com/ImSothe/GLPI-Proactive-Monitor/actions/workflows/ci.yml)
 ![GLPI 11](https://img.shields.io/badge/GLPI-11.0-2f4f8f)
 ![PowerShell 5.1+](https://img.shields.io/badge/PowerShell-5.1%20%7C%207-5391FE?logo=powershell&logoColor=white)
 ![Bash](https://img.shields.io/badge/Bash-4%2B-4EAA25?logo=gnubash&logoColor=white)
@@ -244,6 +245,7 @@ Everything below ran against **GLPI 11.0.13** (official `glpi/glpi:11.0` Docker 
 - **Linux agent on a real server.** Deployed on the Ubuntu Server 24.04 VM that hosts a real GLPI 11.0.13 (Apache, MariaDB, real **systemd**, no stubs), running against `localhost`: connection test, dry-run of the real checks (`/`, `/boot`, `apache2`, `mariadb`, `cron`, pending reboot), simulation with 4 tickets and attachments, no duplicates on the second run, recovery follow-ups, and a **real failure**: `cron` stopped → restarted by the agent → low-urgency ticket opened → recovery follow-up on the next run. The systemd timer schedules the hourly runs. This deployment also found a misleading message (a missing *See all* right on computers was reported as "computer not found"); both agents now report `ERROR_RIGHT_MISSING` with the exact fix.
 - **Backup and reboot on the same real server.** `glpi-backup` was installed as a systemd timer and its first run produced a verified database dump and a files archive including `glpicrypt.key`. Before it was installed, the monitor had already been configured to watch the backup folder and **correctly reported both backups as missing**; after the first run both checks turned OK. The server was then fully patched and **rebooted**: Apache, MariaDB, cron and both timers (monitor and backup) came back on their own and the dry-run reported 8 checks, 0 failures.
 - **Windows agent, API side.** Run in **PowerShell 7 on Linux** against the same GLPI: syntax parse of both scripts, `-TestConnection`, `-DryRun`, `-Simulate`, ticket creation with linked computer and group, the multipart document upload, deduplication, recovery follow-ups and the `File` backup check. These tests found and fixed two real bugs (a PowerShell case-insensitive variable collision and an array-unwrapping issue). **PSScriptAnalyzer** reports 0 findings with [`windows/PSScriptAnalyzerSettings.psd1`](windows/PSScriptAnalyzerSettings.psd1), which documents the three style rules excluded on purpose.
+- **Automated tests (CI on every push).** [`tests/GlpiMonitor.Tests.ps1`](tests/GlpiMonitor.Tests.ps1) runs 24 Pester tests under **Windows PowerShell 5.1** with GLPI and the OS mocked, so nothing touches a real server: config defaults, corrupt `state.json`, disk thresholds and exclusions, the whole ticket deduplication matrix (open ticket, stale follow-up, GLPI unreachable, ticket solved or deleted, per-run limit, `-DryRun`), recovery follow-ups, and that `POST` requests are never retried. The same workflow runs PSScriptAnalyzer and `shellcheck`. Locally: `Invoke-Pester -Path tests`.
 - **Not tested yet on a real Windows machine:** the Windows-only parts, i.e. the CIM disk check, `Get-Service`, pending-reboot registry keys, Event Log queries, Windows Server Backup, DPAPI, the ACL and scheduled task from the installer, and running under **Windows PowerShell 5.1** specifically. That is exactly why the rollout starts with `-DryRun` on one pilot machine. If something fails there, please open an issue.
 
 ## Roadmap
@@ -275,6 +277,7 @@ Logs: `C:\ProgramData\GlpiMonitor\GlpiMonitor.log` (rotated at 5 MB) and `/var/l
 windows/   GlpiMonitor.ps1 (agent) · Install-GlpiMonitor.ps1 · config.example.json · PSScriptAnalyzerSettings.psd1
 linux/     glpi-monitor.sh (agent) · install.sh (systemd timer) · glpi-monitor.conf.example
 backup/    glpi-backup.sh · install.sh (nightly systemd timer) · glpi-backup.conf.example
+tests/     GlpiMonitor.Tests.ps1 (Pester, GLPI mocked) · CI in .github/workflows/ci.yml
 lab/       docker-compose.yml + setup-lab.sh: GLPI 11 configured for the monitor in one command
 docs/      GLPI-setup.md · MANUAL-ES.md (Spanish install & test guide) · screenshots
 ```
