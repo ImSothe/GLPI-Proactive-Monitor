@@ -62,7 +62,7 @@ write_config
 run_agent --dry-run
 check "--dry-run detecta el fallo" "$code" 1
 check "  ... sin llamar a GLPI" "$([ -f "$req" ] && wc -l < "$req" || echo 0)" 0
-check "  ... sin guardar estado" "$([ -e "$tmp/state/state.json" ] && echo sí || echo no)" no
+check "  ... sin guardar tickets en el estado" "$(state '.checks | length')" 0   # --test ya creó un state.json vacío
 
 run_agent
 check "primer fallo → código 1" "$code" 1
