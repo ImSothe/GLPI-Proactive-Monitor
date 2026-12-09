@@ -21,7 +21,7 @@ jobs:
           $issues = Invoke-ScriptAnalyzer -Path windows -Recurse -Settings windows\PSScriptAnalyzerSettings.psd1
           $issues | Format-Table -AutoSize
           if ($issues) { exit 1 }
-      - name: Tests (Pester)
+      - name: Tests (Pester, unit + end-to-end against a fake GLPI)
         run: |
           Import-Module Pester -MinimumVersion 5.5
           $cfg = New-PesterConfiguration
@@ -35,4 +35,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Lint (shellcheck)
-        run: shellcheck --severity=warning linux/*.sh backup/*.sh lab/*.sh
+        run: shellcheck --severity=warning linux/*.sh backup/*.sh lab/*.sh tests/*.sh
+      - name: End-to-end tests against a fake GLPI
+        run: bash tests/linux-e2e.sh
